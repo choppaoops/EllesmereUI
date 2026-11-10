@@ -411,10 +411,11 @@ local _feignRecaps = {}
 local _deathStamps = {}
 
 -- Switch a window to a segment (sessionID) or session type (Current/Overall); windows with
--- syncSegments switch together. On ns not local: CreateDMWindow is at Lua 5.1's 60-upvalue limit.
-function ns.ApplySegmentSelection(W, sessionType, sessionID)
+-- syncSegments switch together (not with noSync: Switch by Content sets each window on its own).
+-- On ns not local: CreateDMWindow is at Lua 5.1's 60-upvalue limit.
+function ns.ApplySegmentSelection(W, sessionType, sessionID, noSync)
     local targets = { W }
-    if WinDB(W.idx).syncSegments then
+    if not noSync and WinDB(W.idx).syncSegments then
         targets = {}
         for _, w in ipairs(_windows) do
             if WinDB(w.idx).syncSegments then targets[#targets + 1] = w end
@@ -658,12 +659,14 @@ instanceFrame:SetScript("OnEvent", function(_, event, arg1, arg2)
                 wdb2.curSession = Enum.DamageMeterSessionType.Current
                 w.curSessionID = nil
             end
-            -- Default on M+ Start: switch this window to its configured meter type
-            if wdb2.mythicStartDMType and w.SetDMType then
+            -- Default on M+ Start: switch this window to its configured meter type (Switch by Content
+            -- replaces it with its Mythic+ pair)
+            if wdb2.mythicStartDMType and w.SetDMType and not DB().contentSwitch then
                 w.SetDMType(wdb2.mythicStartDMType)
             end
             w.Refresh()
         end
+        if DB().contentSwitch and ns.DMContentKeyStart then ns.DMContentKeyStart() end
     elseif event == "CHALLENGE_MODE_COMPLETED" then
         -- Auto-swap: Current -> Overall on key completion
         for _, w in ipairs(_windows) do
